@@ -1435,6 +1435,14 @@ function addStalk(x, z, h, r) {
   // bamboo grows on the bank, never in the stream — clear of both the local
   // waterline (which steps up above the falls) and the channel itself
   if (ground < bedAt(z) + 1.1) return;
+  // nor at the water's edge: anywhere within a few metres of open water
+  // (the pool below the falls widens past the river's own channel)
+  for (const rr of [3, 6]) {
+    for (let k = 0; k < 8; k++) {
+      const ox = Math.cos(k * Math.PI / 4) * rr, oz = Math.sin(k * Math.PI / 4) * rr;
+      if (terrainHeight(x + ox, z + oz) < bedAt(z + oz) + 0.9) return;
+    }
+  }
   if (Math.abs(x - channelX(z)) < 9.5) return;
   // room around every culm, so a clump reads as separate stems, not a wall.
   // The gap grows with distance from the eye: what matters is the spacing on
@@ -2139,30 +2147,44 @@ if (io) io.observe(canvas);
    pavilion among the hills to give them their size. Drawn in flat ink, it
    fades into the mist like the hills around it. Homepage only. */
 if (SIGHT) {
-  const ink = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.20, 0.195, 0.18), fog: true });
+  const inkDark  = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.11, 0.11, 0.10), fog: true });
+  const inkMid   = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.14, 0.14, 0.13), fog: true });
+  const inkStone = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.24, 0.23, 0.21), fog: true });
   const pav = new THREE.Group();
-  // four slim posts, a low rail, and a roof with lifted eaves
-  for (const [px, pz] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.9, 6), ink);
-    post.position.set(px, 0.95, pz); pav.add(post);
-  }
-  const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 2.4), ink);
-  base.position.y = 0.09; pav.add(base);
-  const roofG = new THREE.ConeGeometry(1.95, 1.0, 4, 1, true);
-  const rp = roofG.attributes.position;
-  for (let i = 0; i < rp.count; i++) {
-    const y = rp.getY(i);   // -0.5 at the eaves, 0.5 at the top
-    if (y < 0) {             // eaves sweep up at the corners
-      const k = Math.hypot(rp.getX(i), rp.getZ(i)) / 1.95;
-      rp.setY(i, y + 0.28 * k * k);
+  // a stone plinth that runs down into the hill, so it stands on the
+  // ground at any slope instead of hovering at the corners
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.9, 2.0, 6), inkMid);
+  plinth.position.y = -0.82; pav.add(plinth);
+  // six slim columns and a thin lattice rail between them
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * Math.PI * 2;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 1.85, 6), inkMid);
+    post.position.set(Math.cos(a) * 1.22, 1.12, Math.sin(a) * 1.22); pav.add(post);
+    if (k !== 1) {   // the side facing the path stays open
+      const b = (k + 1) / 6 * Math.PI * 2;
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.06, 0.06), inkMid);
+      rail.position.set((Math.cos(a) + Math.cos(b)) * 0.61, 0.62, (Math.sin(a) + Math.sin(b)) * 0.61);
+      rail.rotation.y = -(a + b) / 2 + Math.PI / 2; pav.add(rail);
     }
   }
+  // the roof: six-sided, concave, its corners swept up into points
+  const roofG = new THREE.ConeGeometry(2.05, 1.15, 6, 4, true);
+  const rp = roofG.attributes.position;
+  for (let i = 0; i < rp.count; i++) {
+    const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i);
+    const t = 0.5 - y / 1.15;                       // 0 at the apex, 1 at the eaves
+    const rr = Math.hypot(x, z) || 1e-6;
+    const ang = Math.atan2(z, x);
+    const corner = Math.pow(Math.abs(Math.cos(ang * 3)), 6);   // 1 at the six corners
+    const lift = 0.30 * t * t * t * (0.35 + corner);           // curved sweep, highest at corners
+    const sag  = -0.20 * Math.sin(t * Math.PI);                // concave slope
+    rp.setXYZ(i, x * (1 + 0.10 * corner * t), y + lift + sag, z * (1 + 0.10 * corner * t));
+  }
   roofG.computeVertexNormals();
-  const roof = new THREE.Mesh(roofG, ink);
-  roof.rotation.y = Math.PI / 4;
-  roof.position.y = 2.35; pav.add(roof);
-  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), ink);
-  finial.position.y = 2.9; pav.add(finial);
+  const roof = new THREE.Mesh(roofG, inkDark);
+  roof.position.y = 2.55; pav.add(roof);
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 6), inkDark);
+  top.position.y = 3.35; pav.add(top);
   // on a knoll right of the line of sight, middle distance: search a small
   // patch for its highest gentle spot so it sits on a crest, not a slope
   let best = null;
@@ -2177,8 +2199,17 @@ if (SIGHT) {
       if (!best || score > best.score) best = { x, z, h, score };
     }
   }
-  pav.position.set(best.x, best.h - 0.15, best.z);
-  pav.scale.setScalar(1.35);
+  pav.position.set(best.x, best.h, best.z);
+  pav.scale.setScalar(1.6);
+  // a few dark stones at its foot, so it sits among rocks on the knoll
+  for (const [dx, dz, rs] of [[-2.6, 1.6, 0.9], [2.4, 2.1, 0.7], [-1.4, 2.8, 0.55], [2.9, -1.2, 0.6]]) {
+    const st = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), inkStone);
+    const x = best.x + dx * 1.6, z = best.z + dz * 1.6;
+    st.position.set(x, terrainHeight(x, z) - rs * 0.15, z);
+    st.scale.set(rs * 1.5, rs, rs * 1.2);
+    st.rotation.set(0.3 * dx, dz, 0.2);
+    scene.add(st);
+  }
   pav.rotation.y = 0.35;
   scene.add(pav);
 }
