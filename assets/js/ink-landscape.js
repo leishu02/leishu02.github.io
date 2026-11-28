@@ -689,6 +689,20 @@ const terrainMat = new THREE.ShaderMaterial({
 
       col = mix(col, mistCol, (1.0 - smoothstep(30.0, 70.0, range)) * 0.16);
 
+      // Aerial perspective, for depth rather than a flat ink look: near ground
+      // warm, saturated and contrasty; each step back cooler, greyer, paler.
+      {
+        float l   = dot(col, vec3(0.30, 0.59, 0.11));
+        float nr  = 1.0 - smoothstep(30.0, 140.0, range);
+        float fr  = smoothstep(90.0, 300.0, range);
+        col = mix(vec3(l), col, 1.0 + 0.35 * nr - 0.55 * fr);          // saturation
+        col = l + (col - l) * 1.0;                                     // keep hue
+        col *= mix(vec3(1.0), vec3(1.05, 1.00, 0.90), nr);             // warm near
+        col *= mix(vec3(1.0), vec3(0.90, 0.97, 1.08), fr);             // cool far
+        col = mix(col, (col - 0.5 * l) * 1.0 + 0.5 * l, 0.0);
+        col *= 1.0 - 0.12 * nr;                                        // a deeper near value
+      }
+
       // 云脚: far ranges lose their feet in mist — dark heights standing on
       // white, each range lifted clear of the one in front of it
       float bed   = fallH * (1.0 - smoothstep(fallTop, fallBot, vWorld.z));
@@ -2196,7 +2210,7 @@ if (io) io.observe(canvas);
 if (SIGHT) {
   const inkDark  = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.11, 0.11, 0.10), fog: true });
   const inkMid   = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.14, 0.14, 0.13), fog: true });
-  const inkStone = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.24, 0.23, 0.21), fog: true });
+  const inkStone = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.10, 0.10, 0.09), fog: true });
   const pav = new THREE.Group();
   // a stone plinth that runs down into the hill, so it stands on the
   // ground at any slope instead of hovering at the corners
@@ -2215,23 +2229,23 @@ if (SIGHT) {
     }
   }
   // the roof: six-sided, concave, its corners swept up into points
-  const roofG = new THREE.ConeGeometry(2.05, 1.15, 6, 4, true);
+  const roofG = new THREE.ConeGeometry(2.75, 1.45, 6, 5, true);
   const rp = roofG.attributes.position;
   for (let i = 0; i < rp.count; i++) {
     const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i);
-    const t = 0.5 - y / 1.15;                       // 0 at the apex, 1 at the eaves
+    const t = 0.5 - y / 1.45;                       // 0 at the apex, 1 at the eaves
     const rr = Math.hypot(x, z) || 1e-6;
     const ang = Math.atan2(z, x);
     const corner = Math.pow(Math.abs(Math.cos(ang * 3)), 6);   // 1 at the six corners
-    const lift = 0.30 * t * t * t * (0.35 + corner);           // curved sweep, highest at corners
+    const lift = 0.42 * t * t * t * (0.35 + corner);           // curved sweep, highest at corners
     const sag  = -0.20 * Math.sin(t * Math.PI);                // concave slope
     rp.setXYZ(i, x * (1 + 0.10 * corner * t), y + lift + sag, z * (1 + 0.10 * corner * t));
   }
   roofG.computeVertexNormals();
   const roof = new THREE.Mesh(roofG, inkDark);
-  roof.position.y = 2.55; pav.add(roof);
+  roof.position.y = 2.65; pav.add(roof);
   const top = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 6), inkDark);
-  top.position.y = 3.35; pav.add(top);
+  top.position.y = 3.6; pav.add(top);
   // on a knoll right of the line of sight, middle distance: search a small
   // patch for its highest gentle spot so it sits on a crest, not a slope
   let best = null;
@@ -2352,7 +2366,7 @@ const postMat = new THREE.ShaderMaterial({
         float soak = 0.55 * smoothstep(0.08, 0.50, eNear) + 0.45 * smoothstep(0.10, 0.60, eFar);
         float dry  = 0.55 + 0.45 * smoothstep(0.25, 0.60, vn(sp * vec2(0.06, 0.04) + 3.7));
         // only the near and middle ground: the far ranges are left to the mist
-        float fade = 1.0 - smoothstep(70.0, 240.0, dc);
+        float fade = 1.0 - smoothstep(60.0, 170.0, dc);
         line = soak * dry * fade;
       }
       // 水渍: a wash darkens a little where it meets a lighter one, as ink does
@@ -2361,8 +2375,8 @@ const postMat = new THREE.ShaderMaterial({
       float l1 = dot(texture2D(tColor, vUv + vec2(texel.x * 2.0 * px, 0.0)).rgb, vec3(0.3, 0.59, 0.11));
       float l2 = dot(texture2D(tColor, vUv + vec2(0.0, texel.y * 2.0 * px)).rgb, vec3(0.3, 0.59, 0.11));
       float g  = (abs(l1 - l0) + abs(l2 - l0)) / max(l0, 0.05);
-      col *= 1.0 - 0.10 * smoothstep(0.04, 0.25, g);
-      col *= 1.0 - 0.34 * line * (1.0 - smoothstep(1.4, 2.4, l0));
+      col *= 1.0 - 0.05 * smoothstep(0.04, 0.25, g);
+      col *= 1.0 - 0.22 * line * (1.0 - smoothstep(1.4, 2.4, l0));
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
