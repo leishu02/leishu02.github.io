@@ -196,7 +196,7 @@ section { padding: 40px 0; }
     margin: 30px auto 0; max-width: 640px;
     /* it sits over the darker green of the near hill: a soft wash of paper
        behind the letters keeps it legible without a box */
-    text-shadow: 0 0 10px rgba(241, 239, 233, .95), 0 0 22px rgba(241, 239, 233, .8);
+    text-shadow: 0 0 8px rgba(241, 239, 233, 1), 0 0 18px rgba(241, 239, 233, .95), 0 0 30px rgba(241, 239, 233, .7);
 }
 .motto blockquote {
     margin: 0;
@@ -207,7 +207,7 @@ section { padding: 40px 0; }
 .motto figcaption {
     margin-top: 2px;
     font-size: 12.5px; letter-spacing: .04em;
-    color: var(--text-2);
+    color: #3c4043;
 }
 
 /* social buttons */

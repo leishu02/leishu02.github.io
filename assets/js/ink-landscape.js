@@ -70,7 +70,7 @@ const SKY_GAIN = 3.4;
 const SKY = PAPER.clone().multiplyScalar(SKY_GAIN);
 
 const scene  = new THREE.Scene();
-scene.fog    = new THREE.FogExp2(SKY, 0.0036);
+scene.fog    = new THREE.FogExp2(SKY, 0.0029);
 
 /* ── one light for everything ─────────────────────────────────
    A soft, high sun from the right, and a strong overcast sky: a misty gorge is
@@ -147,8 +147,8 @@ const MIST_GLSL = /* glsl */`
     float t  = length(d);
     float ry = d.y / max(t, 1e-4);
     ry = abs(ry) < 1e-3 ? 1e-3 : ry;
-    const float A = 0.011;     // density at the waterline
-    const float B = 0.21;      // thins by e every ~4.8 units of height
+    const float A = 0.0070;    // density at the waterline
+    const float B = 0.30;      // thins by e every ~3.3 units of height
     float f = (A / B) * exp(-B * cameraPosition.y) * (1.0 - exp(-t * ry * B)) / ry;
     vec2  q = wp.xz * 0.035 - vec2(mistTime * 0.020, mistTime * 0.008);   // drifts downwind (+x)
     float bank = noise3(vec3(q, mistTime * 0.015)) * 0.65
@@ -684,7 +684,7 @@ const terrainMat = new THREE.ShaderMaterial({
       float nearInk = 1.0 - smoothstep(55.0, 150.0, range);
       col *= mix(1.0, 0.80, nearInk);
       col = mix(col, col * vec3(1.10, 1.0, 0.80), nearInk * 0.55);
-      col = mix(col, mistCol, smoothstep(200.0, 320.0, range) * 0.22);
+      col = mix(col, mistCol, smoothstep(220.0, 340.0, range) * 0.18);
 
       // 墨分五色: near grass is washed toward ochre-grey rather than green
       // (a light colour wash over ink, as on paper), and the far ranges take a
@@ -697,7 +697,7 @@ const terrainMat = new THREE.ShaderMaterial({
       col = mix(col, vec3(lum) * vec3(1.08, 1.0, 0.84), (0.10 + 0.25 * nearG) * flatG);
       col = mix(col, col * vec3(1.06, 1.0, 0.88), smoothstep(150.0, 260.0, range) * 0.5);
 
-      col = mix(col, mistCol, (1.0 - smoothstep(30.0, 70.0, range)) * 0.16);
+      col = mix(col, mistCol, (1.0 - smoothstep(30.0, 70.0, range)) * 0.06);
 
       // Aerial perspective, for depth rather than a flat ink look: near ground
       // warm, saturated and contrasty; each step back cooler, greyer, paler.
