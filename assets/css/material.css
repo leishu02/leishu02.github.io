@@ -171,7 +171,7 @@ section { padding: 40px 0; }
 .hero h1 {
     font-size: 40px;
     font-weight: 500;
-    margin: 20px 0 6px;
+    margin: 20px 0 2px;
     letter-spacing: -.5px;
 }
 .hero .subtitle {
@@ -192,17 +192,29 @@ section { padding: 40px 0; }
 /* ---------- Quotation ---------- */
 /* One line under the title, the way a scholar's homepage carries a quotation
    under the name: small, quiet, there for whoever reads that far. */
-.motto { margin: -10px auto 22px; max-width: 640px; }
+.motto {
+    margin: 30px auto 0; max-width: 640px;
+    /* it sits over the darker green of the near hill: a soft wash of paper
+       behind the letters keeps it legible without a box */
+    text-shadow: 0 0 10px rgba(241, 239, 233, .95), 0 0 22px rgba(241, 239, 233, .8);
+}
+/* the Chinese name under the English one, as on a name card — the same ochre
+   as in the top bar */
+.hero h1 + .name-cn {
+    margin: -2px 0 8px;
+    font-size: 19px; font-weight: 400; letter-spacing: .18em;
+    color: var(--ochre);
+}
 .motto blockquote {
     margin: 0;
     font-family: 'EB Garamond', Georgia, serif;
-    font-style: italic; font-size: 16px;
-    color: var(--text-2);
+    font-style: italic; font-size: 17px;
+    color: #3c4043;
 }
 .motto figcaption {
     margin-top: 2px;
     font-size: 12.5px; letter-spacing: .04em;
-    color: var(--text-2); opacity: .85;
+    color: var(--text-2);
 }
 
 /* social buttons */
