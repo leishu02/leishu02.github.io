@@ -70,7 +70,7 @@ const SKY_GAIN = 3.4;
 const SKY = PAPER.clone().multiplyScalar(SKY_GAIN);
 
 const scene  = new THREE.Scene();
-scene.fog    = new THREE.FogExp2(SKY, 0.0029);
+scene.fog    = new THREE.FogExp2(SKY, 0.0025);
 
 /* ── one light for everything ─────────────────────────────────
    A soft, high sun from the right, and a strong overcast sky: a misty gorge is
@@ -147,7 +147,7 @@ const MIST_GLSL = /* glsl */`
     float t  = length(d);
     float ry = d.y / max(t, 1e-4);
     ry = abs(ry) < 1e-3 ? 1e-3 : ry;
-    const float A = 0.0070;    // density at the waterline
+    const float A = 0.0050;    // density at the waterline
     const float B = 0.30;      // thins by e every ~3.3 units of height
     float f = (A / B) * exp(-B * cameraPosition.y) * (1.0 - exp(-t * ry * B)) / ry;
     vec2  q = wp.xz * 0.035 - vec2(mistTime * 0.020, mistTime * 0.008);   // drifts downwind (+x)
@@ -1900,7 +1900,7 @@ const mists = [];
 for (let i = 0; i < 26; i++) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({
     map: mistTex, transparent: true, depthWrite: false,
-    opacity: 0.10 + rnd() * 0.20, color: SKY,
+    opacity: (0.10 + rnd() * 0.20) * 0.7, color: SKY,
   }));
   const z = -26 - rnd() * 165;
   sp.position.set((rnd() - 0.5) * 200, 1.4 + rnd() * 16, z);
@@ -2095,7 +2095,7 @@ const spray = (() => {
       uHalfW:   { value: FALL_W / 2 },
       uViewH:   { value: 1 },
       uCol:     { value: SKY.clone().multiplyScalar(0.92) },
-      uOpacity: { value: 0.17 },
+      uOpacity: { value: 0.13 },
     }]),
     vertexShader: /* glsl */`
       #include <common>
@@ -2224,9 +2224,11 @@ if (io) io.observe(canvas);
    pavilion among the hills to give them their size. Drawn in flat ink, it
    fades into the mist like the hills around it. Homepage only. */
 if (SIGHT) {
-  const inkDark  = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.11, 0.11, 0.10), fog: true });
-  const inkMid   = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.14, 0.14, 0.13), fog: true });
-  const inkStone = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.10, 0.10, 0.09), fog: true });
+  // near-black: the fog colour is the HDR sky, several times white, so even
+  // a little of it lifts a mid grey into a pale ghost
+  const inkDark  = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.0, 0.0, 0.0), fog: true });
+  const inkMid   = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.012, 0.012, 0.011), fog: true });
+  const inkStone = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.02, 0.019, 0.017), fog: true });
   const pav = new THREE.Group();
   // a stone plinth that runs down into the hill, so it stands on the
   // ground at any slope instead of hovering at the corners
@@ -2278,6 +2280,9 @@ if (SIGHT) {
     }
   }
   pav.position.set(best.x, best.h, best.z);
+  // drawn after the mist sprites, so the haze that drifts past the knoll
+  // does not wash the one human-made thing in the picture into a ghost
+  pav.traverse(o => { if (o.isMesh) o.renderOrder = 5; });
   pav.scale.setScalar(1.6);
   // a few dark stones at its foot, so it sits among rocks on the knoll
   for (const [dx, dz, rs] of [[-2.6, 1.6, 0.9], [2.4, 2.1, 0.7], [-1.4, 2.8, 0.55], [2.9, -1.2, 0.6]]) {
