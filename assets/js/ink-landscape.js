@@ -584,6 +584,26 @@ const terrainMat = new THREE.ShaderMaterial({
         float wgt = 0.55 + 0.9 * fract(sin(floor(stratum) * 12.9898) * 43758.5453);
         col *= 1.0 - 0.22 * (1.0 - ledge) * face * brk * wgt;
         col *= mix(1.0, 0.84 + 0.36 * fbm3(vWorld * 0.21), rockMask);
+
+        // 刘墉's rocks: stacked blocks, each lit on top and sunk in heavy ink
+        // underneath; the faces carry dry vertical strokes
+        float under = smoothstep(0.55, 0.95, fract(stratum)) * face;
+        col *= 1.0 - 0.38 * under * (0.6 + 0.4 * brk);
+        vec2  sd = normalize(vec2(-Ng.z, Ng.x) + 1e-4);
+        float hx = dot(vWorld.xz, sd);
+        float streak = smoothstep(0.62, 0.82, noise3(vec3(hx * 1.7, vWorld.y * 0.09, 4.1)))
+                     * smoothstep(0.35, 0.65, noise3(vec3(hx * 0.3, vWorld.y * 0.25, 9.3)));
+        col *= 1.0 - 0.30 * streak * face;
+      }
+
+      // colour, laid over the ink like a wash on paper: ochre (赭石) on the
+      // rock faces, a muted mineral green (石绿) on the tops of things
+      {
+        float lumC = dot(col, vec3(0.30, 0.59, 0.11));
+        float topF = (1.0 - smoothstep(0.18, 0.50, steep)) * smoothstep(3.0, 9.0, vWorld.y - fallH * (1.0 - smoothstep(fallTop, fallBot, vWorld.z)));
+        float wash = 1.0 - smoothstep(160.0, 300.0, range);
+        col = mix(col, lumC * vec3(1.30, 1.10, 0.66), 0.85 * rockMask * wash);
+        col = mix(col, lumC * vec3(0.66, 1.16, 0.80), 0.75 * topF * wash);
       }
 
       // 披麻皴: long, loose hemp-fibre strokes running down the fall line of
@@ -664,7 +684,7 @@ const terrainMat = new THREE.ShaderMaterial({
       // stronger toward the bottom of the frame, where the foreground was a flat
       // green-grey band under the text
       float nearG = 1.0 - smoothstep(40.0, 110.0, range);
-      col = mix(col, vec3(lum) * vec3(1.08, 1.0, 0.84), (0.38 + 0.25 * nearG) * flatG);
+      col = mix(col, vec3(lum) * vec3(1.08, 1.0, 0.84), (0.10 + 0.25 * nearG) * flatG);
       col = mix(col, col * vec3(1.06, 1.0, 0.88), smoothstep(150.0, 260.0, range) * 0.5);
 
       col = mix(col, mistCol, (1.0 - smoothstep(30.0, 70.0, range)) * 0.16);
@@ -675,7 +695,7 @@ const terrainMat = new THREE.ShaderMaterial({
       float above = vWorld.y - (bed + 0.28);
       // (not the falls' own cliff: white water needs dark rock to read against)
       float foot  = (1.0 - smoothstep(1.0, 17.0, above)) * smoothstep(118.0, 240.0, range);
-      col = mix(col, mistCol, foot * 0.62);
+      col = mix(col, mistCol, foot * 0.80);
 
       gl_FragColor = vec4(applyMist(col, vWorld), 1.0);
       #include <fog_fragment>
@@ -1225,9 +1245,13 @@ const falls = new THREE.Mesh(
         // pixels and stack into a hard bright rib. Fade by facing ratio.
         float facing = abs(dot(normalize(vN), normalize(vV)));
 
-        float a = (clamp(m, 0.0, 1.0) * 0.90 + foam * 0.75 + silver * 0.34)
+        float a = (clamp(m * 1.35, 0.0, 1.0) * 0.99 + foam * 0.75 + silver * 0.34)
                 * uDim * smoothstep(0.05, 0.40, facing);
         if (a < 0.004) discard;
+        // Only the face toward the eye: the shell's two layers are drawn row by
+        // row in one call, so where both cover a pixel each row stacked them
+        // in a different order and the curtain came out finely banded.
+        if (dot(normalize(vN), normalize(vV)) < 0.0) discard;
 
         // White water is brighter than the overcast sky behind it; working in
         // multiples of the sky keeps it the brightest thing in the valley once
@@ -1236,8 +1260,17 @@ const falls = new THREE.Mesh(
         // texture; only the spray is pushed into full white. When the whole
         // sheet sat above ACES's shoulder, everything below the lip clipped
         // to one flat white block.
-        float body = clamp(strand * 0.55 + clump * 0.45 + 0.25 * (1.0 - thick), 0.0, 1.0);
-        vec3 col = mix(paper * 0.24, paper * 0.80, clamp(body * 1.05 + silver, 0.0, 1.0));
+        // 刘墉's falls: a curtain of broad rounded sheets, each a white crest
+        // between grey troughs, combed through with fine falling lines — the
+        // paper left white, the troughs washed in
+        float lobeP = xs * 7.5 + noise3(vec3(xs * 3.0, age * 0.8, ph + 2.0)) * 1.4;
+        float lobe  = 0.5 + 0.5 * cos(lobeP * 6.2831853);
+        float crest = pow(lobe, 0.7);
+        // fine lines run only down the fall: no term along it, or it bands
+        float comb  = 0.84 + 0.10 * sin(x * 233.0 + sin(x * 41.0) * 2.0) + 0.06 * sin(x * 97.0);
+        float body  = clamp(crest * comb, 0.0, 1.0);
+        vec3 col = mix(paper * 0.30, paper * 0.98, smoothstep(0.05, 0.85, body));
+        silver = 0.0;
         // the sheet is a rounded body of water: lit from the sun's side
         vec3  Nf  = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
         col *= 0.72 + 0.28 * clamp(dot(Nf, normalize(vSunV)) * 0.5 + 0.5, 0.0, 1.0);
@@ -1245,7 +1278,6 @@ const falls = new THREE.Mesh(
         vec3 glass = mix(paper * 0.13, paper * 0.46, pow(1.0 - facing, 2.0)) * vec3(0.92, 1.0, 0.97);
         col = mix(glass, col, white);
         col = mix(col, paper * 1.0, clamp(foam, 0.0, 1.0));
-        col += paper * vec3(0.05, 0.06, 0.07) * silver;   // the metallic edge of the flare
         gl_FragColor = vec4(applyMist(col, vMistPos), clamp(a, 0.0, 1.0));
         #include <fog_fragment>
         #include <tonemapping_fragment>
@@ -1255,12 +1287,27 @@ const falls = new THREE.Mesh(
 );
 // centred on the wet channel, which is not the meander line when the banks differ
 falls.position.set(FALL_CX, 0, 0);
-falls.renderOrder = 2;   // transparents sort by object centre; the river's is much nearer
+falls.renderOrder = 2;
+/* The ink pass reads depth, and the curtain writes none (its two layers
+   would fight row by row). A twin that draws only depth, with the same
+   shader and so the same holes, lets the pass see the water instead of the
+   cliff behind it — otherwise the rock's edges are inked across the fall. */
+{
+  const m = falls.material;
+  const twin = new THREE.Mesh(falls.geometry, new THREE.ShaderMaterial({
+    vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: m.uniforms,
+    fog: true, side: THREE.DoubleSide, colorWrite: false, depthWrite: true, transparent: true,
+  }));
+  twin.position.copy(falls.position);
+  twin.renderOrder = 2.5;   // after the curtain has drawn, before the spray
+  scene.add(twin);
+  falls.userData.twin = twin;
+}   // transparents sort by object centre; the river's is much nearer
 water.material.uniforms.fallCx.value    = FALL_CX;   // now that the channel is measured
 water.material.uniforms.fallHalfW.value = FALL_W / 2;
 scene.add(falls);
 
-const fallLayers = [falls];
+const fallLayers = [falls];   // (the depth twin shares the curtain's uniforms)
 
 /* ══════════════════════════════════════════════════════════════
    BAMBOO — instanced segments, node rings, leaves
@@ -1961,7 +2008,7 @@ const birdFlock = (() => {
     fragmentShader: /* glsl */`
       varying float vA;
       void main() {
-        gl_FragColor = vec4(vec3(0.085, 0.10, 0.115), vA);
+        gl_FragColor = vec4(vec3(0.02, 0.025, 0.03), min(1.0, vA * 1.25));
         #include <colorspace_fragment>
       }`,
   }));
@@ -1979,7 +2026,7 @@ for (let i = 0; i < BIRD_N; i++) {
     dz: lone ? rnd() * 90        : Math.ceil(i / 2) * 3.0,
     dy: lone ? (rnd() - 0.5) * 12 : -Math.ceil(i / 2) * 0.35 + (rnd() - 0.5) * 0.5,
     sp: lone ? 0.9 + rnd() * 0.6 : 1.25,
-    ph: rnd(), op: lone ? 0.45 + rnd() * 0.25 : 0.78,
+    ph: rnd(), op: lone ? 0.70 + rnd() * 0.2 : 0.95,
     z: -50 - rnd() * 60,
   });
   birdFlock.ph[i * 2] = birds[i].ph;
@@ -2248,6 +2295,90 @@ function bakeTerrain() {
 }
 bakeTerrain();
 
+/* 勾勒: the ink line. The scene is drawn into an offscreen buffer, and a last
+   pass reads its depth: wherever the ground steps away behind an edge — a
+   ridge against the sky, a cliff against the valley, the pavilion, a stone —
+   that edge is drawn in ink, broken and varying in weight like a brush line,
+   heavy close by and faint in the distance. Tone mapping and the output
+   colour space move to this pass. */
+const inkRT = new THREE.WebGLRenderTarget(1, 1, {
+  type: THREE.HalfFloatType, samples: 4,
+  depthTexture: new THREE.DepthTexture(1, 1),
+});
+const postScene = new THREE.Scene();
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postMat = new THREE.ShaderMaterial({
+  depthTest: false, depthWrite: false,
+  uniforms: {
+    tColor: { value: inkRT.texture }, tDepth: { value: inkRT.depthTexture },
+    texel: { value: new THREE.Vector2(1, 1) }, px: { value: 1 },
+    cNear: { value: camera.near }, cFar: { value: camera.far },
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: /* glsl */`
+    #include <packing>
+    uniform sampler2D tColor, tDepth;
+    uniform vec2  texel;
+    uniform float px, cNear, cFar;
+    varying vec2 vUv;
+    float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p) {
+      vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+    }
+    float depthAt(vec2 uv) {
+      float d = texture2D(tDepth, uv).x;
+      return d >= 0.99999 ? 1e5 : -perspectiveDepthToViewZ(d, cNear, cFar);
+    }
+    void main() {
+      vec3  col = texture2D(tColor, vUv).rgb;
+      float dc  = depthAt(vUv);
+      float line = 0.0;
+      if (dc < 1e4) {
+        // brush: the line's width wanders and it breaks now and then
+        vec2  sp = vUv / texel;
+        float w  = px * (0.9 + 1.4 * vn(sp * 0.035)) * mix(1.7, 0.7, smoothstep(40.0, 260.0, dc));
+        float edge = 0.0;
+        for (int i = 0; i < 8; i++) {
+          float a = float(i) * 0.7853982;
+          vec2  o = vec2(cos(a), sin(a)) * w * texel;
+          float dn = depthAt(vUv + o);
+          edge = max(edge, (dn - dc) / dc);      // a farther neighbour: this pixel is the near side of an edge
+        }
+        float dry  = smoothstep(0.22, 0.55, vn(sp * vec2(0.08, 0.05) + 3.7));
+        float fade = mix(1.0, 0.30, smoothstep(50.0, 320.0, dc));
+        line = smoothstep(0.06, 0.30, edge) * dry * fade;
+      }
+      // 水渍: a wash darkens a little where it meets a lighter one, as ink does
+      // when it dries at the edge of a brushed area
+      float l0 = dot(col, vec3(0.3, 0.59, 0.11));
+      float l1 = dot(texture2D(tColor, vUv + vec2(texel.x * 2.0 * px, 0.0)).rgb, vec3(0.3, 0.59, 0.11));
+      float l2 = dot(texture2D(tColor, vUv + vec2(0.0, texel.y * 2.0 * px)).rgb, vec3(0.3, 0.59, 0.11));
+      float g  = (abs(l1 - l0) + abs(l2 - l0)) / max(l0, 0.05);
+      col *= 1.0 - 0.18 * smoothstep(0.04, 0.25, g);
+      col *= 1.0 - 0.72 * line * (1.0 - smoothstep(1.4, 2.4, l0));
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+const _db = new THREE.Vector2();
+function renderInk() {
+  renderer.getDrawingBufferSize(_db);
+  if (inkRT.width !== _db.x || inkRT.height !== _db.y) {
+    inkRT.setSize(_db.x, _db.y);
+    postMat.uniforms.texel.value.set(1 / _db.x, 1 / _db.y);
+  }
+  postMat.uniforms.px.value = renderer.getPixelRatio();
+  renderer.setRenderTarget(inkRT);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  renderer.render(postScene, postCam);
+}
+
 let scrollK = 0;
 /* A guard for machines this turns out to be too much for: if frames keep
    arriving late, give up pixel density a step at a time; if a later stretch
@@ -2340,7 +2471,7 @@ function frame(now = 0) {
     birdFlock.mesh.material.uniforms.uTime.value = reduceMotion ? 1.3 : t;
   }
 
-  renderer.render(scene, camera);
+  renderInk();
 }
 frame();
 
