@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './three/OrbitControls.js';
 
-export function mountInkLandscape({ canvas, interactive = false, panX = 0, turnX = 0, liftY = 0, backZ = 0, moonX = 0.70, moonY = 0.74, moonS = 1 }) {
+export function mountInkLandscape({ canvas, interactive = false, panX = 0, turnX = 0, liftY = 0, backZ = 0, moonX = 0.70, moonY = 0.86, moonS = 1 }) {
 // moonX / moonY: the moon's place in the frame, as fractions of its half-width
 // and half-height (+ right / up); moonS scales its size. Rendered wallpapers move it; the hero keeps the default.
 // backZ stands the eye further back down the valley, widening the frame.
@@ -284,7 +284,7 @@ function terrainHeight(x, z) {
   }
   // 青龙宜高: seen from the homepage, the ranges to the right of the line of
   // sight stand a little taller than those on the falls side
-  h *= 1 + 0.80 * east;   // (rounding takes height off; this puts it back and more)
+  h *= 1 + 1.05 * east;   // (rounding takes height off; this puts it back and more)
   // the backing peak (see BACK below): raised past its height and then eased
   // off under a ceiling, so it comes out as a broad rounded dome — a metal or
   // earth mountain — rather than a pointed fire one
@@ -603,7 +603,9 @@ const terrainMat = new THREE.ShaderMaterial({
         float topF = (1.0 - smoothstep(0.18, 0.50, steep)) * smoothstep(3.0, 9.0, vWorld.y - fallH * (1.0 - smoothstep(fallTop, fallBot, vWorld.z)));
         float wash = 1.0 - smoothstep(160.0, 300.0, range);
         col = mix(col, lumC * vec3(1.30, 1.10, 0.66), 0.85 * rockMask * wash);
-        col = mix(col, lumC * vec3(0.66, 1.16, 0.80), 0.75 * topF * wash);
+        float midG = smoothstep(60.0, 120.0, range);   // green only from the middle ground back
+        col = mix(col, lumC * vec3(0.72, 1.12, 0.84), 0.60 * topF * wash * midG);
+        col = mix(col, lumC * vec3(1.22, 1.06, 0.74), 0.55 * topF * (1.0 - midG));
       }
 
       // 披麻皴: long, loose hemp-fibre strokes running down the fall line of
@@ -695,9 +697,9 @@ const terrainMat = new THREE.ShaderMaterial({
         float l   = dot(col, vec3(0.30, 0.59, 0.11));
         float nr  = 1.0 - smoothstep(30.0, 140.0, range);
         float fr  = smoothstep(90.0, 300.0, range);
-        col = mix(vec3(l), col, 1.0 + 0.35 * nr - 0.55 * fr);          // saturation
+        col = mix(vec3(l), col, 1.0 + 0.15 * nr - 0.55 * fr);          // saturation
         col = l + (col - l) * 1.0;                                     // keep hue
-        col *= mix(vec3(1.0), vec3(1.05, 1.00, 0.90), nr);             // warm near
+        col *= mix(vec3(1.0), vec3(1.08, 1.00, 0.84), nr);             // warm near: earth
         col *= mix(vec3(1.0), vec3(0.90, 0.97, 1.08), fr);             // cool far
         col = mix(col, (col - 0.5 * l) * 1.0 + 0.5 * l, 0.0);
         col *= 1.0 - 0.12 * nr;                                        // a deeper near value
@@ -1292,6 +1294,9 @@ const falls = new THREE.Mesh(
         vec3 glass = mix(paper * 0.13, paper * 0.46, pow(1.0 - facing, 2.0)) * vec3(0.92, 1.0, 0.97);
         col = mix(glass, col, white);
         col = mix(col, paper * 1.0, clamp(foam, 0.0, 1.0));
+        // 水要有情: the lower curtain sinks into a soft grey mist rather than
+        // running bright white all the way down — less glare, a gentler fall
+        col *= mix(0.80, 1.0, smoothstep(0.0, 0.55, y));
         gl_FragColor = vec4(applyMist(col, vMistPos), clamp(a, 0.0, 1.0));
         #include <fog_fragment>
         #include <tonemapping_fragment>
