@@ -2226,19 +2226,22 @@ if (io) io.observe(canvas);
 if (SIGHT) {
   // near-black: the fog colour is the HDR sky, several times white, so even
   // a little of it lifts a mid grey into a pale ghost
-  const inkDark  = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.0, 0.0, 0.0), fog: true });
-  const inkMid   = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.012, 0.012, 0.011), fog: true });
-  const inkStone = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.02, 0.019, 0.017), fog: true });
+  const inkDark  = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.006, 0.006, 0.006), fog: true });
+  const inkMid   = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.022, 0.021, 0.020), fog: true });
+  // the stones and the base take the hill's own warm grey, not ink
+  const inkStone = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.075, 0.066, 0.052), fog: true });
   const pav = new THREE.Group();
   // a stone plinth that runs down into the hill, so it stands on the
   // ground at any slope instead of hovering at the corners
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.9, 2.0, 6), inkMid);
-  plinth.position.y = -0.82; pav.add(plinth);
+  // a thin stone base only a hand above the ground; the posts carry on
+  // down into the hill below it, so on a slope nothing hangs in the air
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 0.22, 6), inkStone);
+  plinth.position.y = 0.05; pav.add(plinth);
   // six slim columns and a thin lattice rail between them
   for (let k = 0; k < 6; k++) {
     const a = k / 6 * Math.PI * 2;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 1.85, 6), inkMid);
-    post.position.set(Math.cos(a) * 1.22, 1.12, Math.sin(a) * 1.22); pav.add(post);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 3.4, 6), inkMid);
+    post.position.set(Math.cos(a) * 1.22, 0.35, Math.sin(a) * 1.22); pav.add(post);
     if (k !== 1) {   // the side facing the path stays open
       const b = (k + 1) / 6 * Math.PI * 2;
       const rail = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.06, 0.06), inkMid);
@@ -2263,7 +2266,7 @@ if (SIGHT) {
   const roof = new THREE.Mesh(roofG, inkDark);
   roof.position.y = 2.65; pav.add(roof);
   // a round pearl finial, not a spike (no point aimed at the sky or the moon)
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), inkDark);
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), inkDark);
   top.position.y = 3.45; pav.add(top);
   // on a knoll right of the line of sight, middle distance: search a small
   // patch for its highest gentle spot so it sits on a crest, not a slope
@@ -2279,16 +2282,21 @@ if (SIGHT) {
       if (!best || score > best.score) best = { x, z, h, score };
     }
   }
-  pav.position.set(best.x, best.h, best.z);
+  let low = best.h;
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * Math.PI * 2, rr = 1.55 * 1.25;
+    low = Math.min(low, terrainHeight(best.x + Math.cos(a) * rr, best.z + Math.sin(a) * rr));
+  }
+  pav.position.set(best.x, low + 0.05, best.z);
   // drawn after the mist sprites, so the haze that drifts past the knoll
   // does not wash the one human-made thing in the picture into a ghost
   pav.traverse(o => { if (o.isMesh) o.renderOrder = 5; });
   pav.scale.setScalar(1.6);
   // a few dark stones at its foot, so it sits among rocks on the knoll
-  for (const [dx, dz, rs] of [[-2.6, 1.6, 0.9], [2.4, 2.1, 0.7], [-1.4, 2.8, 0.55], [2.9, -1.2, 0.6]]) {
+  for (const [dx, dz, rs] of []) {
     const st = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), inkStone);
     const x = best.x + dx * 1.6, z = best.z + dz * 1.6;
-    st.position.set(x, terrainHeight(x, z) - rs * 0.15, z);
+    st.position.set(x, terrainHeight(x, z) - rs * 0.35, z);
     st.scale.set(rs * 1.5, rs, rs * 1.2);
     st.rotation.set(0.3 * dx, dz, 0.2);
     scene.add(st);
