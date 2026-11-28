@@ -284,7 +284,13 @@ function terrainHeight(x, z) {
   }
   // 青龙宜高: seen from the homepage, the ranges to the right of the line of
   // sight stand a little taller than those on the falls side
-  h *= 1 + 1.05 * east;   // (rounding takes height off; this puts it back and more)
+  h *= 1 + 1.05 * east;
+  // 白虎不抬头: the far-left ranges, beyond the falls, are eased down
+  if (SIGHT) {
+    const latW = (x - SIGHT.ex) * -SIGHT.dz + (z - SIGHT.ez) * SIGHT.dx;
+    const fwdW = (x - SIGHT.ex) *  SIGHT.dx + (z - SIGHT.ez) * SIGHT.dz;
+    h *= 1 - 0.28 * sstep(-48, -85, latW) * sstep(20, 50, fwdW);
+  }   // (rounding takes height off; this puts it back and more)
   // the backing peak (see BACK below): raised past its height and then eased
   // off under a ceiling, so it comes out as a broad rounded dome — a metal or
   // earth mountain — rather than a pointed fire one
@@ -1621,6 +1627,9 @@ if (turnX > 0) {
     for (const st of stalks) {
       tip.set(st.x + Math.cos(st.dir) * bendAt(st, 1), st.base + st.h, st.z).project(cam);
       if (tip.z < 1 && tip.x < -0.25 && tip.y > 0.78) st.skip = true;
+      // and the falls side carries half the wood of the dragon side
+      const hv = Math.sin(st.x * 53.1 + st.z * 17.7) * 9137.3;
+      if (tip.z < 1 && tip.x < -0.35 && hv - Math.floor(hv) < 0.5) st.skip = true;
     }
   }
   // 孤木不成林: on the right of the frame a culm with no companion nearby is
@@ -2049,7 +2058,7 @@ for (let i = 0; i < BIRD_N; i++) {
     z: -50 - rnd() * 60,
   });
   birdFlock.ph[i * 2] = birds[i].ph;
-  birdFlock.ph[i * 2 + 1] = lone ? 1.3 + rnd() * 0.7 : 1.9 - Math.ceil(i / 2) * 0.05;
+  birdFlock.ph[i * 2 + 1] = (lone ? 1.3 + rnd() * 0.7 : 1.9 - Math.ceil(i / 2) * 0.05) * 1.3;
 }
 let skeinZ = -62;
 
@@ -2249,8 +2258,9 @@ if (SIGHT) {
   roofG.computeVertexNormals();
   const roof = new THREE.Mesh(roofG, inkDark);
   roof.position.y = 2.65; pav.add(roof);
-  const top = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.55, 6), inkDark);
-  top.position.y = 3.6; pav.add(top);
+  // a round pearl finial, not a spike (no point aimed at the sky or the moon)
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), inkDark);
+  top.position.y = 3.45; pav.add(top);
   // on a knoll right of the line of sight, middle distance: search a small
   // patch for its highest gentle spot so it sits on a crest, not a slope
   let best = null;
@@ -2473,7 +2483,7 @@ function frame(now = 0) {
   // Each bird fades in near the falls and out again deep in the valley.
   {
     const run01 = z => (-48 - z) / 127;
-    const fade  = r => Math.min(1, Math.max(0, (r + 0.02) * 6)) * (1 - Math.max(0, r - 0.75) * 4);
+    const fade  = r => Math.min(1, Math.max(0, (r + 0.02) * 6)) * (1 - Math.max(0, r - 0.85) * 6);
     if (!reduceMotion) skeinZ -= 0.050;
     if (skeinZ < -175) skeinZ = -48;
     const axisX = FALL_CX + turnX * 0.5;
