@@ -197,8 +197,8 @@ section { padding: 40px 0; }
 .motto blockquote {
     margin: 0;
     font-family: 'Noto Serif SC', 'Songti SC', serif;
-    font-size: 21px; font-weight: 600;
-    letter-spacing: .14em;
+    font-size: 19px; font-weight: 600;
+    letter-spacing: .10em;
     color: #2b2a26;
 }
 .motto figcaption {
@@ -208,6 +208,8 @@ section { padding: 40px 0; }
     color: var(--text-2);
 }
 /* Under the bio: two short creeds side by side, a rule of ochre on the left */
+.motto .by { display: block; font-size: 13.5px; margin-top: 2px; }
+.motto cite, .credo cite { font-style: normal; }
 .credo {
     display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px;
     margin-top: 20px; padding-top: 18px;
@@ -325,7 +327,7 @@ footer {
     .hero { padding: 40px 16px 60px; }
     .hero h1 { font-size: 32px; }
     .card { padding: 20px; }
-    .motto blockquote { font-size: 17px; letter-spacing: .08em; }
+    .motto blockquote { font-size: 16px; letter-spacing: .05em; }
     .motto figcaption { font-size: 14px; }
     .credo { grid-template-columns: 1fr; }
 }
