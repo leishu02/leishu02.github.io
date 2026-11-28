@@ -2337,19 +2337,23 @@ const postMat = new THREE.ShaderMaterial({
       float dc  = depthAt(vUv);
       float line = 0.0;
       if (dc < 1e4) {
-        // brush: the line's width wanders and it breaks now and then
+        // Not a contour but ink soaking in at the edge of a wash: the edge is
+        // sampled at a near and a far radius and the two are blended, so the
+        // tone falls off softly inward instead of stopping on a hard line.
         vec2  sp = vUv / texel;
-        float w  = px * (0.9 + 1.4 * vn(sp * 0.035)) * mix(1.7, 0.7, smoothstep(40.0, 260.0, dc));
-        float edge = 0.0;
+        float w  = px * (1.2 + 1.2 * vn(sp * 0.03)) * mix(1.6, 0.8, smoothstep(40.0, 220.0, dc));
+        float eNear = 0.0, eFar = 0.0;
         for (int i = 0; i < 8; i++) {
-          float a = float(i) * 0.7853982;
-          vec2  o = vec2(cos(a), sin(a)) * w * texel;
-          float dn = depthAt(vUv + o);
-          edge = max(edge, (dn - dc) / dc);      // a farther neighbour: this pixel is the near side of an edge
+          float a = float(i) * 0.7853982 + 0.39;
+          vec2  o = vec2(cos(a), sin(a)) * texel;
+          eNear = max(eNear, (depthAt(vUv + o * w) - dc) / dc);
+          eFar  = max(eFar,  (depthAt(vUv + o * w * 3.0) - dc) / dc);
         }
-        float dry  = smoothstep(0.22, 0.55, vn(sp * vec2(0.08, 0.05) + 3.7));
-        float fade = mix(1.0, 0.30, smoothstep(50.0, 320.0, dc));
-        line = smoothstep(0.06, 0.30, edge) * dry * fade;
+        float soak = 0.55 * smoothstep(0.08, 0.50, eNear) + 0.45 * smoothstep(0.10, 0.60, eFar);
+        float dry  = 0.55 + 0.45 * smoothstep(0.25, 0.60, vn(sp * vec2(0.06, 0.04) + 3.7));
+        // only the near and middle ground: the far ranges are left to the mist
+        float fade = 1.0 - smoothstep(70.0, 240.0, dc);
+        line = soak * dry * fade;
       }
       // 水渍: a wash darkens a little where it meets a lighter one, as ink does
       // when it dries at the edge of a brushed area
@@ -2357,8 +2361,8 @@ const postMat = new THREE.ShaderMaterial({
       float l1 = dot(texture2D(tColor, vUv + vec2(texel.x * 2.0 * px, 0.0)).rgb, vec3(0.3, 0.59, 0.11));
       float l2 = dot(texture2D(tColor, vUv + vec2(0.0, texel.y * 2.0 * px)).rgb, vec3(0.3, 0.59, 0.11));
       float g  = (abs(l1 - l0) + abs(l2 - l0)) / max(l0, 0.05);
-      col *= 1.0 - 0.18 * smoothstep(0.04, 0.25, g);
-      col *= 1.0 - 0.72 * line * (1.0 - smoothstep(1.4, 2.4, l0));
+      col *= 1.0 - 0.10 * smoothstep(0.04, 0.25, g);
+      col *= 1.0 - 0.34 * line * (1.0 - smoothstep(1.4, 2.4, l0));
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
