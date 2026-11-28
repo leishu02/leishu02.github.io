@@ -171,7 +171,7 @@ section { padding: 40px 0; }
 .hero h1 {
     font-size: 40px;
     font-weight: 500;
-    margin: 20px 0 2px;
+    margin: 20px 0 6px;
     letter-spacing: -.5px;
 }
 .hero .subtitle {
@@ -197,13 +197,6 @@ section { padding: 40px 0; }
     /* it sits over the darker green of the near hill: a soft wash of paper
        behind the letters keeps it legible without a box */
     text-shadow: 0 0 10px rgba(241, 239, 233, .95), 0 0 22px rgba(241, 239, 233, .8);
-}
-/* the Chinese name under the English one, as on a name card — the same ochre
-   as in the top bar */
-.hero h1 + .name-cn {
-    margin: -2px 0 8px;
-    font-size: 19px; font-weight: 400; letter-spacing: .18em;
-    color: var(--ochre);
 }
 .motto blockquote {
     margin: 0;
