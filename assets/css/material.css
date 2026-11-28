@@ -290,6 +290,13 @@ footer {
 }
 .footer-inner .social .btn { padding: 7px 14px; }
 
+/* Keyboard focus: a clear ring for anyone tabbing through, none for mouse clicks */
+a:focus-visible, .btn:focus-visible, video:focus-visible {
+    outline: 2px solid var(--g-blue);
+    outline-offset: 3px;
+    border-radius: 6px;
+}
+
 /* ---------- Buttons row ---------- */
 .actions { margin-top: 20px; }
 
