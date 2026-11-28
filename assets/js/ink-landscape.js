@@ -576,14 +576,63 @@ const terrainMat = new THREE.ShaderMaterial({
                       + noise3(vWorld * 0.13) * 0.9;
         float bandW   = 0.32 + 0.34 * noise3(vWorld * 0.07);
         float ledge   = smoothstep(0.0, bandW, abs(fract(stratum) - 0.5) * 2.0);
-        float face    = smoothstep(0.42, 0.78, steep) * (1.0 - smoothstep(170.0, 320.0, range));
+        float face    = smoothstep(0.62, 0.90, steep) * (1.0 - smoothstep(140.0, 260.0, range));
         // Broken strokes, not rules: each crease fades in and out along its
         // length and no two carry the same weight, or the face reads as a
         // contour map.
         float brk = smoothstep(0.34, 0.66, noise3(vWorld * vec3(0.11, 0.30, 0.11) + floor(stratum) * 7.3));
         float wgt = 0.55 + 0.9 * fract(sin(floor(stratum) * 12.9898) * 43758.5453);
-        col *= 1.0 - 0.30 * (1.0 - ledge) * face * brk * wgt;
+        col *= 1.0 - 0.22 * (1.0 - ledge) * face * brk * wgt;
         col *= mix(1.0, 0.84 + 0.36 * fbm3(vWorld * 0.21), rockMask);
+      }
+
+      // 披麻皴: long, loose hemp-fibre strokes running down the fall line of
+      // the slopes, the texture stroke of southern landscape painting. Laid
+      // across the slope (along the downhill direction), broken along their
+      // length, near and middle ground only.
+      float slope = smoothstep(0.05, 0.28, steep) * (1.0 - smoothstep(0.80, 0.95, steep));
+      float hemp  = slope * (1.0 - smoothstep(260.0, 380.0, range));
+      if (hemp > 0.0) {
+        vec2  down = normalize(Ng.xz + 1e-4);
+        vec2  side = vec2(-down.y, down.x);
+        float sc = 0.32 * clamp(90.0 / range, 0.30, 1.0);   // wider apart in the world as they recede
+        float u  = dot(vWorld.xz, side) * sc + fbm3(vWorld * 0.06) * 2.2;
+        float v  = dot(vWorld.xz, down) * 0.16 + vWorld.y * 0.10;
+        float id = floor(u);
+        float sw = fract(sin(id * 91.7) * 43758.5453);           // this stroke's weight
+        // dry brush: the stroke is broken into fibres across its width
+        float fib  = 0.55 + 0.45 * noise3(vec3(u * 9.0, v * 1.5, id));
+        float line = (1.0 - smoothstep(0.10, 0.30, abs(fract(u) - 0.5))) * fib;
+        float run  = smoothstep(0.55, 0.75, noise3(vec3(id * 3.1, v, 1.7))) * step(0.35, sw);
+        col *= 1.0 - (0.22 + 0.26 * sw) * line * run * hemp;
+      }
+
+      // 点苔: moss dots, the painter's dark accents along ridges and rock tops.
+      // One chance per cell of ground; only on the uplands, never in the
+      // valley floor or on sheer faces.
+      float bedD   = fallH * (1.0 - smoothstep(fallTop, fallBot, vWorld.z));
+      float aboveD = vWorld.y - (bedD + 0.28);
+      float upland = smoothstep(7.0, 15.0, aboveD) * (1.0 - smoothstep(0.55, 0.80, steep))
+                   * smoothstep(45.0, 70.0, range) * (1.0 - smoothstep(260.0, 360.0, range));
+      if (upland > 0.0) {
+        // Clusters of three to five dabs of very different size, set where a
+        // slow field says "here" — groups along the crests, bare between them.
+        float cluster = smoothstep(0.52, 0.68, noise3(vWorld * vec3(0.045, 0.02, 0.045)));
+        float dotm = 0.0;
+        for (int k = 0; k < 2; k++) {
+          float cs = k == 0 ? 2.6 : 1.3;
+          vec2  c  = floor(vWorld.xz / cs) + float(k) * 17.0;
+          float h1 = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+          float h2 = fract(sin(dot(c, vec2(269.5, 183.3))) * 43758.5453);
+          float h3 = fract(sin(dot(c, vec2(419.2, 371.9))) * 43758.5453);
+          vec2  pc = (floor(vWorld.xz / cs) + 0.15 + 0.7 * vec2(h1, h2)) * cs;
+          float rd = (k == 0 ? 0.30 + 0.30 * h3 : 0.12 + 0.12 * h3) * (range / 80.0);
+          vec2  q  = vWorld.xz - pc;
+          q = mat2(0.8, -0.6, 0.6, 0.8) * q; q.y *= 1.5 + h1;   // pressed, each at its own tilt
+          float edge = rd * (0.75 + 0.25 * noise3(vec3(q * 6.0, h3 * 9.0)));
+          dotm = max(dotm, (1.0 - smoothstep(edge * 0.6, edge, length(q))) * step(h3, k == 0 ? 0.55 : 0.70));
+        }
+        col = mix(col, vec3(0.03, 0.035, 0.032), dotm * cluster * upland * 0.9);
       }
 
       // 勾: an ink line where a rock face turns away from the eye, so ridges
@@ -591,6 +640,34 @@ const terrainMat = new THREE.ShaderMaterial({
       float nv  = abs(dot(Ng, toEye / max(range, 1e-4)));
       float rim = (1.0 - smoothstep(0.02, 0.40, nv)) * smoothstep(0.30, 0.65, steep);
       col *= 1.0 - 0.55 * rim;
+      // and on the near hills, whose slopes are gentle, the same line drawn
+      // along their brow as a broken dry stroke: the darkest ink in the
+      // picture sits on the near ground, the way a painting is anchored
+      float nearB = 1.0 - smoothstep(45.0, 120.0, range);
+      if (nearB > 0.0) {
+        float brow = 1.0 - smoothstep(0.04, 0.22, nv);
+        float dry  = smoothstep(0.35, 0.65, noise3(vWorld * vec3(0.35, 0.8, 0.35)));
+        col *= 1.0 - 0.50 * brow * dry * nearB;
+      }
+      // 墨分五色: the near ground carries the heaviest ink with a warm ochre
+      // wash in it, the farthest ranges the palest — five values, not one grey
+      float nearInk = 1.0 - smoothstep(55.0, 150.0, range);
+      col *= mix(1.0, 0.80, nearInk);
+      col = mix(col, col * vec3(1.10, 1.0, 0.80), nearInk * 0.55);
+      col = mix(col, mistCol, smoothstep(200.0, 320.0, range) * 0.22);
+
+      // 墨分五色: near grass is washed toward ochre-grey rather than green
+      // (a light colour wash over ink, as on paper), and the far ranges take a
+      // pale warm tint before the mist takes them.
+      float lum = dot(col, vec3(0.30, 0.59, 0.11));
+      float flatG = 1.0 - smoothstep(0.15, 0.45, steep);
+      // stronger toward the bottom of the frame, where the foreground was a flat
+      // green-grey band under the text
+      float nearG = 1.0 - smoothstep(40.0, 110.0, range);
+      col = mix(col, vec3(lum) * vec3(1.08, 1.0, 0.84), (0.38 + 0.25 * nearG) * flatG);
+      col = mix(col, col * vec3(1.06, 1.0, 0.88), smoothstep(150.0, 260.0, range) * 0.5);
+
+      col = mix(col, mistCol, (1.0 - smoothstep(30.0, 70.0, range)) * 0.16);
 
       // 云脚: far ranges lose their feet in mist — dark heights standing on
       // white, each range lifted clear of the one in front of it
@@ -2056,6 +2133,55 @@ const io = 'IntersectionObserver' in window
   ? new IntersectionObserver(es => { onScreen = es[0].isIntersecting; }, { threshold: 0 })
   : null;
 if (io) io.observe(canvas);
+
+/* 亭: a small open pavilion on a knoll on the right (青龙) side, the one
+   human-scale mark in the landscape, the way a painter sets a tiny hut or
+   pavilion among the hills to give them their size. Drawn in flat ink, it
+   fades into the mist like the hills around it. Homepage only. */
+if (SIGHT) {
+  const ink = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.20, 0.195, 0.18), fog: true });
+  const pav = new THREE.Group();
+  // four slim posts, a low rail, and a roof with lifted eaves
+  for (const [px, pz] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.9, 6), ink);
+    post.position.set(px, 0.95, pz); pav.add(post);
+  }
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 2.4), ink);
+  base.position.y = 0.09; pav.add(base);
+  const roofG = new THREE.ConeGeometry(1.95, 1.0, 4, 1, true);
+  const rp = roofG.attributes.position;
+  for (let i = 0; i < rp.count; i++) {
+    const y = rp.getY(i);   // -0.5 at the eaves, 0.5 at the top
+    if (y < 0) {             // eaves sweep up at the corners
+      const k = Math.hypot(rp.getX(i), rp.getZ(i)) / 1.95;
+      rp.setY(i, y + 0.28 * k * k);
+    }
+  }
+  roofG.computeVertexNormals();
+  const roof = new THREE.Mesh(roofG, ink);
+  roof.rotation.y = Math.PI / 4;
+  roof.position.y = 2.35; pav.add(roof);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), ink);
+  finial.position.y = 2.9; pav.add(finial);
+  // on a knoll right of the line of sight, middle distance: search a small
+  // patch for its highest gentle spot so it sits on a crest, not a slope
+  let best = null;
+  for (let fwd = 62; fwd <= 80; fwd += 2) {
+    for (let lat = 24; lat <= 40; lat += 2) {
+      const x = SIGHT.ex + SIGHT.dx * fwd - SIGHT.dz * lat;
+      const z = SIGHT.ez + SIGHT.dz * fwd + SIGHT.dx * lat;
+      const h = terrainHeight(x, z);
+      const g = Math.abs(terrainHeight(x + 1, z) - terrainHeight(x - 1, z))
+              + Math.abs(terrainHeight(x, z + 1) - terrainHeight(x, z - 1));
+      const score = h - g * 2.5;
+      if (!best || score > best.score) best = { x, z, h, score };
+    }
+  }
+  pav.position.set(best.x, best.h - 0.15, best.z);
+  pav.scale.setScalar(1.35);
+  pav.rotation.y = 0.35;
+  scene.add(pav);
+}
 
 /* ── loop ───────────────────────────────────────────────────── */
 const EYE_Y = 7.5 + liftY * 0.35;
