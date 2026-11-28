@@ -323,7 +323,9 @@ if (turnX > 0) {
     if (ang > best) { best = ang; at = d; hAt = h; }
   }
   const want = Math.tan(THREE.MathUtils.degToRad(22.5)) * at + ey;
-  if (want > hAt) BACK = { x: ex + dx * at, z: ez + dz * at, a: (want - hAt) * 1.5 + 4,
+  // (nudged a few metres left: the ridge it rises from leans right, and the
+  //  summit came up just right of the portrait)
+  if (want > hAt) BACK = { x: ex + dx * at + dz * 7, z: ez + dz * at - dx * 7, a: (want - hAt) * 1.5 + 4,
                            s: Math.max(20, at * 0.22), cap: want + 1.5 };
 }
 
@@ -1287,11 +1289,11 @@ const falls = new THREE.Mesh(
         // paper left white, the troughs washed in
         float lobeP = xs * 7.5 + noise3(vec3(xs * 3.0, age * 0.8, ph + 2.0)) * 1.4;
         float lobe  = 0.5 + 0.5 * cos(lobeP * 6.2831853);
-        float crest = pow(lobe, 0.7);
+        float crest = pow(lobe, 1.25);
         // fine lines run only down the fall: no term along it, or it bands
         float comb  = 0.84 + 0.10 * sin(x * 233.0 + sin(x * 41.0) * 2.0) + 0.06 * sin(x * 97.0);
         float body  = clamp(crest * comb, 0.0, 1.0);
-        vec3 col = mix(paper * 0.30, paper * 0.98, smoothstep(0.05, 0.85, body));
+        vec3 col = mix(paper * 0.30, paper * 0.96, smoothstep(0.12, 0.90, body));
         silver = 0.0;
         // the sheet is a rounded body of water: lit from the sun's side
         vec3  Nf  = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -2058,7 +2060,7 @@ for (let i = 0; i < BIRD_N; i++) {
     z: -50 - rnd() * 60,
   });
   birdFlock.ph[i * 2] = birds[i].ph;
-  birdFlock.ph[i * 2 + 1] = (lone ? 1.3 + rnd() * 0.7 : 1.9 - Math.ceil(i / 2) * 0.05) * 1.3;
+  birdFlock.ph[i * 2 + 1] = (lone ? 1.8 + rnd() * 0.8 : 1.9 - Math.ceil(i / 2) * 0.05) * 1.3;
 }
 let skeinZ = -62;
 
