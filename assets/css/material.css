@@ -361,6 +361,8 @@ a:focus-visible, .btn:focus-visible, video:focus-visible {
     margin-top: 14px;
 }
 .film { flex: 1 1 260px; margin: 0; min-width: 0; }
+.film-wide { margin: 12px 0 2px; max-width: 380px; }
+.film.film-wide video { aspect-ratio: 4 / 5; }
 .film video {
     display: block;
     width: 100%;
